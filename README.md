@@ -1,19 +1,40 @@
 # nvidia-run
 
-GitHub Action to install the Nividia drivers from the .run file
+Install the NVIDIA Linux x86-64 driver from its `.run` file on a self-hosted
+GitHub Actions runner or directly from a shell. You'll need `lspci`, `curl`,
+`sudo`, a compiler, Make, and the headers for the running kernel.
 
-Works for consumer cards i.e. Nvidia 3060, and datacenter cards i.e. Nvidia A100
+The default is NVIDIA's **open kernel modules**. Blackwell requires them.
+For older GPUs such as Maxwell, Pascal, and Volta, set
+`NVIDIA_KERNEL_MODULE_TYPE=proprietary`. See
+[NVIDIA's guidance on choosing a kernel module](https://developer.nvidia.com/blog/nvidia-transitions-fully-towards-open-source-gpu-kernel-modules/).
 
-Usage:
+## GitHub Actions
 
 ```yaml
 - uses: self-actuated/nvidia-run@master
 ```
 
-Or, if you need to run the installer from bash, use:
+To use the proprietary modules, set the variable on the step.
 
-```bash
-curl https://raw.githubusercontent.com/self-actuated/nvidia-run/master/setup-nvidia-run.sh | sh
+```yaml
+- uses: self-actuated/nvidia-run@master
+  env:
+    NVIDIA_KERNEL_MODULE_TYPE: proprietary
 ```
 
-You'll need `sudo` to be available.
+## Shell
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/self-actuated/nvidia-run/master/setup-nvidia-run.sh
+sh ./setup-nvidia-run.sh
+```
+
+For proprietary modules, replace the last command with the following.
+
+```sh
+NVIDIA_KERNEL_MODULE_TYPE=proprietary sh ./setup-nvidia-run.sh
+```
+
+Run `nvidia-smi` to check the GPU and `cat /proc/driver/nvidia/version` to see
+which module was loaded. The open variant reports `NVIDIA UNIX Open Kernel Module`.

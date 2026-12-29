@@ -1,30 +1,34 @@
-#!/bin/bash
+#!/bin/sh
+set -eu
 
-# Additional helper script to be used via curl | sh if unable to use this action directly.
+module_type=${NVIDIA_KERNEL_MODULE_TYPE:-open}
+case "$module_type" in
+    open|proprietary) ;;
+    *)
+        echo "NVIDIA_KERNEL_MODULE_TYPE must be open or proprietary" >&2
+        exit 2
+        ;;
+esac
 
-RET=$(lspci | grep "3D controller" || true)
-if [ -n "$RET" ]
-then
- curl -o ./NVIDIA-Linux-x86_64.run -s -S -L https://us.download.nvidia.com/tesla/580.65.06/NVIDIA-Linux-x86_64-580.65.06.run \
-    && chmod +x ./NVIDIA-Linux-x86_64.run
+devices=$(lspci)
+if printf '%s\n' "$devices" | grep -q "3D controller"; then
+    url=https://us.download.nvidia.com/tesla/580.65.06/NVIDIA-Linux-x86_64-580.65.06.run
 else
- curl -o ./NVIDIA-Linux-x86_64.run -s -S -L -O https://us.download.nvidia.com/XFree86/Linux-x86_64/580.76.05/NVIDIA-Linux-x86_64-580.76.05.run \
-   && chmod +x ./NVIDIA-Linux-x86_64.run
+    url=https://us.download.nvidia.com/XFree86/Linux-x86_64/580.76.05/NVIDIA-Linux-x86_64-580.76.05.run
 fi
-chmod +x ./NVIDIA-Linux-x86_64.run
 
-sudo -E ./NVIDIA-Linux-x86_64.run \
-        --accept-license \
-        --ui=none \
-        --no-questions \
-        --no-x-check \
-        --no-check-for-alternate-installs \
-        --no-nouveau-check \
-        --no-install-compat32-libs \
-        --kernel-module-type=proprietary
+echo "Installing NVIDIA drivers with $module_type kernel modules"
+installer=$(mktemp ./NVIDIA-Linux-x86_64.run.XXXXXX)
+trap 'rm -f "$installer"' EXIT
+curl -fsSL --retry 3 -o "$installer" "$url"
+chmod +x "$installer"
 
-# If you run into issues about MMU - or unified memory, add:
-#   --no-unified-memory
-
-# AE: 2025-09-01
-# The --kernel-module-type=proprietary option also suppresses the error, and gives proper working Kernel modules. 
+sudo -E "$installer" \
+    --accept-license \
+    --ui=none \
+    --no-questions \
+    --no-x-check \
+    --no-check-for-alternate-installs \
+    --no-nouveau-check \
+    --no-install-compat32-libs \
+    --kernel-module-type="$module_type"
